@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>일정 조율</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #efefec;
+    --text: #1a1a1a;
+    --text2: #6b6b6b;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --radius: 8px;
+    --radius-lg: 12px;
+    --sun: #c0392b;
+    --sat: #2980b9;
+    --extra: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg2: #2c2c2e;
+      --bg3: #3a3a3c;
+      --text: #f0f0f0;
+      --text2: #9a9a9a;
+      --border: rgba(255,255,255,0.12);
+      --border2: rgba(255,255,255,0.22);
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; display: flex; justify-content: center; padding: 2rem 1rem 4rem; }
+  .container { width: 100%; max-width: 520px; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 14px; color: var(--text2); margin-bottom: 2rem; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .section-label { font-size: 11px; color: var(--text2); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+  .name-row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; padding: 9px 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); font-size: 14px; background: var(--bg); color: var(--text); outline: none; }
+  input[type=text]:focus { border-color: var(--text); }
+  .btn-primary { padding: 9px 20px; border: none; background: var(--text); color: var(--bg); border-radius: var(--radius); font-size: 14px; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.8; }
+  .btn-full { width: 100%; padding: 12px; font-size: 15px; }
+  .btn-ghost { background: var(--bg); color: var(--text); border: 0.5px solid var(--border2); padding: 9px 20px; border-radius: var(--radius); font-size: 14px; cursor: pointer; transition: background 0.12s; }
+  .btn-ghost:hover { background: var(--bg2); }
+  .month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .month-title { font-size: 16px; font-weight: 500; flex: 1; }
+  .nav-btn { background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 4px 12px; cursor: pointer; color: var(--text); font-size: 16px; }
+  .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 1rem; }
+  .cal-header { text-align: center; font-size: 11px; color: var(--text2); padding: 4px 0; font-weight: 500; }
+  .cal-header.sun { color: var(--sun); }
+  .cal-header.sat { color: var(--sat); }
+  .day-cell { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--radius); border: 0.5px solid var(--border); cursor: pointer; background: var(--bg); user-select: none; transition: border-color 0.12s; }
+  .day-cell:hover { border-color: var(--border2); }
+  .day-cell.empty { border: none; background: transparent; cursor: default; }
+  .day-cell.disabled { opacity: 0.18; cursor: default; pointer-events: none; }
+  .day-cell.sunday .day-num { color: var(--sun); }
+  .day-cell.saturday .day-num { color: var(--sat); }
+  .day-cell.extra .day-num { color: var(--extra); }
+  .day-cell.extra .day-label { color: var(--extra); }
+  .day-cell.selected { background: var(--text); border-color: var(--text); }
+  .day-cell.selected .day-num { color: var(--bg); }
+  .day-cell.selected .day-label { color: rgba(255,255,255,0.55); }
+  .day-num { font-size: 14px; font-weight: 500; line-height: 1; }
+  .day-label { font-size: 8px; color: var(--text2); margin-top: 2px; }
+  .vote-dots { position: absolute; bottom: 3px; display: flex; gap: 2px; }
+  .vote-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--sat); }
+  .sel-hint { font-size: 13px; color: var(--text2); margin-bottom: 1rem; }
+  .sel-hint strong { color: var(--text); font-weight: 500; }
+  .date-slot-row { border: 0.5px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 8px; overflow: hidden; background: var(--bg); }
+  .date-slot-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
+  .date-slot-title { font-size: 14px; font-weight: 500; }
+  .date-slot-title.sun-color { color: var(--sun); }
+  .date-slot-title.sat-color { color: var(--sat); }
+  .date-slot-title.extra-color { color: var(--extra); }
+  .slot-chips { display: flex; gap: 6px; padding: 0 14px 12px; }
+  .slot-chip { flex: 1; text-align: center; padding: 7px 0; border: 0.5px solid var(--border2); border-radius: 20px; font-size: 12px; cursor: pointer; background: var(--bg); color: var(--text); transition: all 0.12s; }
+  .slot-chip:hover { border-color: var(--text); }
+  .slot-chip.selected { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .remove-date { font-size: 18px; color: var(--text2); cursor: pointer; line-height: 1; padding: 2px 4px; }
+  .remove-date:hover { color: var(--text); }
+  .step-indicator { display: flex; gap: 6px; margin-bottom: 1.5rem; align-items: center; }
+  .step { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); }
+  .step.active { color: var(--text); font-weight: 500; }
+  .step-dot { width: 20px; height: 20px; border-radius: 50%; border: 0.5px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .step.active .step-dot { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .step-sep { color: var(--border2); }
+  .result-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .result-row:last-child { border-bottom: none; }
+  .result-date { font-size: 13px; font-weight: 500; min-width: 76px; }
+  .result-date.sun-color { color: var(--sun); }
+  .result-date.sat-color { color: var(--sat); }
+  .result-date.extra-color { color: var(--extra); }
+  .result-time { font-size: 12px; color: var(--text2); min-width: 80px; }
+  .result-names { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .name-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg2); color: var(--text2); }
+  .result-count { font-size: 13px; font-weight: 500; min-width: 28px; text-align: right; }
+  .empty-result { text-align: center; color: var(--text2); font-size: 14px; padding: 1.5rem; }
+  .btn-row { display: flex; gap: 8px; margin-top: 1rem; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+  .voter-count { font-size: 13px; color: var(--text2); background: var(--bg2); padding: 4px 10px; border-radius: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="step-indicator">
+    <div class="step active" id="si1"><div class="step-dot">1</div> 이름</div>
+    <div class="step-sep">›</div>
+    <div class="step" id="si2"><div class="step-dot">2</div> 날짜·시간</div>
+    <div class="step-sep">›</div>
+    <div class="step" id="si3"><div class="step-dot">3</div> 결과</div>
+  </div>
+
+  <!-- Step 1 -->
+  <div id="step1">
+    <h1>5월 일정 조율</h1>
+    <p class="subtitle">가능한 날짜와 시간대를 선택해주세요</p>
+    <div class="card">
+      <p class="section-label">이름</p>
+      <div class="name-row">
+        <input id="nameInput" type="text" placeholder="이름을 입력하세요" maxlength="20" />
+        <button class="btn-primary" onclick="startVoting()">시작하기</button>
+      </div>
+    </div>
+    <div id="resultsPreview" style="display:none">
+      <div class="card">
+        <p class="section-label">지금까지 응답</p>
+        <div id="previewList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2 -->
+  <div id="step2" style="display:none">
+    <div class="card">
+      <div class="month-nav">
+        <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+        <span class="month-title" id="monthTitle"></span>
+        <button class="nav-btn" onclick="changeMonth(1)">›</button>
+      </div>
+      <div class="calendar" id="calGrid"></div>
+      <p class="sel-hint" id="selHint">날짜를 클릭해 선택하세요 (복수 가능)</p>
+    </div>
+    <div id="dateSlots"></div>
+    <button class="btn-primary btn-full" onclick="submitVote()">응답 제출하기</button>
+  </div>
+
+  <!-- Step 3 -->
+  <div id="step3" style="display:none">
+    <div class="top-bar">
+      <div>
+        <h1 style="font-size:18px">집계 결과</h1>
+      </div>
+      <span class="voter-count" id="voterCount"></span>
+    </div>
+    <div class="card">
+      <div id="resultList"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-ghost" style="flex:1" onclick="addAnother()">다른 사람 추가</button>
+      <button class="btn-primary" style="flex:1" onclick="goStep1()">처음으로</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'schedule_poll_votes';
+const holidays = {
+  '2026-05-01':'근로자의날','2026-05-05':'어린이날',
+  '2026-05-25':'부처님오신날','2026-06-06':'현충일'
+};
+const extraDays = { '2026-05-04':'재량휴업일' };
+const TIME_SLOTS = ['10–12시', '14–16시', '17–19시'];
+const DAY_KR = ['일','월','화','수','목','금','토'];
+
+let state = {
+  name:'', year:2026, month:4,
+  selectedDates:[], dateSlots:{},
+  votes: loadVotes()
+};
+
+function loadVotes(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); } catch(e){ return []; }
+}
+function saveVotes(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.votes)); } catch(e){}
+}
+
+function dk(y,m,d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function getDow(y,m,d){ return new Date(y,m,d).getDay(); }
+function isSelectable(y,m,d){
+  const dow=getDow(y,m,d), key=dk(y,m,d);
+  return dow===0||dow===6||!!holidays[key]||!!extraDays[key];
+}
+function getColorStyle(y,m,d){
+  const dow=getDow(y,m,d), key=dk(y,m,d);
+  if(extraDays[key]) return 'extra';
+  if(dow===0||holidays[key]) return 'sun';
+  if(dow===6) return 'sat';
+  return '';
+}
+
+function renderCalendar(){
+  const {year:y,month:m}=state;
+  const months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  document.getElementById('monthTitle').textContent=`${y}년 ${months[m]}`;
+  const grid=document.getElementById('calGrid');
+  grid.innerHTML='';
+  ['일','월','화','수','목','금','토'].forEach((d,i)=>{
+    const h=document.createElement('div');
+    h.className='cal-header'+(i===0?' sun':i===6?' sat':'');
+    h.textContent=d; grid.appendChild(h);
+  });
+  const first=new Date(y,m,1).getDay();
+  const days=new Date(y,m+1,0).getDate();
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='day-cell empty';grid.appendChild(e);}
+  for(let d=1;d<=days;d++){
+    const key=dk(y,m,d);
+    const sel=isSelectable(y,m,d);
+    const chosen=state.selectedDates.includes(key);
+    const cs=getColorStyle(y,m,d);
+    const cell=document.createElement('div');
+    let cls='day-cell';
+    if(cs==='sun') cls+=' sunday';
+    else if(cs==='sat') cls+=' saturday';
+    else if(cs==='extra') cls+=' extra';
+    if(!sel) cls+=' disabled';
+    else if(chosen) cls+=' selected';
+    cell.className=cls;
+    const numEl=document.createElement('div');numEl.className='day-num';numEl.textContent=d;cell.appendChild(numEl);
+    const hLabel=holidays[key]||extraDays[key];
+    if(hLabel){const lbl=document.createElement('div');lbl.className='day-label';lbl.textContent=hLabel;cell.appendChild(lbl);}
+    if(chosen&&state.dateSlots[key]&&state.dateSlots[key].length>0){
+      const dots=document.createElement('div');dots.className='vote-dots';
+      state.dateSlots[key].forEach(()=>{const dot=document.createElement('div');dot.className='vote-dot';dots.appendChild(dot);});
+      cell.appendChild(dots);
+    }
+    if(sel) cell.onclick=()=>toggleDate(key);
+    grid.appendChild(cell);
+  }
+}
+
+function toggleDate(key){
+  const idx=state.selectedDates.indexOf(key);
+  if(idx>=0){state.selectedDates.splice(idx,1);delete state.dateSlots[key];}
+  else{state.selectedDates.push(key);state.dateSlots[key]=[];state.selectedDates.sort();}
+  renderCalendar(); renderDateSlots(); updateHint();
+}
+function updateHint(){
+  const n=state.selectedDates.length;
+  document.getElementById('selHint').innerHTML=n===0
+    ?'날짜를 클릭해 선택하세요 (복수 가능)'
+    :`<strong>${n}일</strong> 선택됨 — 각 날짜의 가능한 시간대를 선택하세요`;
+}
+function renderDateSlots(){
+  const container=document.getElementById('dateSlots');
+  container.innerHTML='';
+  state.selectedDates.forEach(key=>{
+    const [y,mo,d]=key.split('-').map(Number);
+    const dow=new Date(y,mo-1,d).getDay();
+    const hLabel=holidays[key]||extraDays[key];
+    const cs=getColorStyle(y,mo-1,d);
+    const colorCls=cs==='sun'?'sun-color':cs==='sat'?'sat-color':cs==='extra'?'extra-color':'';
+    const row=document.createElement('div');row.className='date-slot-row';
+    const header=document.createElement('div');header.className='date-slot-header';
+    const title=document.createElement('div');title.className='date-slot-title '+colorCls;
+    title.textContent=`${mo}월 ${d}일 (${DAY_KR[dow]})${hLabel?' · '+hLabel:''}`;
+    const rm=document.createElement('span');rm.className='remove-date';rm.textContent='×';
+    rm.onclick=()=>toggleDate(key);
+    header.appendChild(title);header.appendChild(rm);
+    const chips=document.createElement('div');chips.className='slot-chips';
+    TIME_SLOTS.forEach(t=>{
+      const chip=document.createElement('div');
+      chip.className='slot-chip'+(state.dateSlots[key].includes(t)?' selected':'');
+      chip.textContent=t;
+      chip.onclick=()=>{
+        const arr=state.dateSlots[key], i=arr.indexOf(t);
+        if(i>=0) arr.splice(i,1); else arr.push(t);
+        chip.classList.toggle('selected'); renderCalendar();
+      };
+      chips.appendChild(chip);
+    });
+    row.appendChild(header);row.appendChild(chips);
+    container.appendChild(row);
+  });
+}
+function changeMonth(delta){
+  state.month+=delta;
+  if(state.month<0){state.month=11;state.year--;}
+  if(state.month>11){state.month=0;state.year++;}
+  renderCalendar();
+}
+function startVoting(){
+  const name=document.getElementById('nameInput').value.trim();
+  if(!name){document.getElementById('nameInput').focus();return;}
+  const already=state.votes.find(v=>v.name===name);
+  if(already&&!confirm(`"${name}"은 이미 응답했어요. 다시 입력할까요?`)) return;
+  if(already) state.votes=state.votes.filter(v=>v.name!==name);
+  state.name=name; state.selectedDates=[]; state.dateSlots={};
+  setStep(2);
+  state.year=2026; state.month=4;
+  renderCalendar(); renderDateSlots(); updateHint();
+}
+function submitVote(){
+  if(!state.selectedDates.length){alert('날짜를 하나 이상 선택해주세요.');return;}
+  if(!state.selectedDates.some(d=>state.dateSlots[d]&&state.dateSlots[d].length)){
+    alert('각 날짜에서 시간대를 하나 이상 선택해주세요.');return;
+  }
+  const slots={};
+  state.selectedDates.forEach(d=>{if(state.dateSlots[d]&&state.dateSlots[d].length) slots[d]=[...state.dateSlots[d]];});
+  state.votes.push({name:state.name,slots});
+  saveVotes();
+  setStep(3); renderResults();
+}
+function renderResults(){
+  document.getElementById('voterCount').textContent=`${state.votes.length}명 응답`;
+  const list=document.getElementById('resultList');
+  const map={};
+  state.votes.forEach(v=>{
+    Object.entries(v.slots).forEach(([d,times])=>{
+      times.forEach(t=>{
+        const key=d+'|'+t;
+        if(!map[key]) map[key]=[];
+        map[key].push(v.name);
+      });
+    });
+  });
+  const sorted=Object.entries(map).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+  list.innerHTML='';
+  if(!sorted.length){list.innerHTML='<p class="empty-result">아직 응답이 없습니다.</p>';return;}
+  sorted.forEach(([key,names])=>{
+    const [d,t]=key.split('|');
+    const [y,mo,dy]=d.split('-').map(Number);
+    const dow=new Date(y,mo-1,dy).getDay();
+    const cs=getColorStyle(y,mo-1,dy);
+    const colorCls=cs==='sun'?'sun-color':cs==='sat'?'sat-color':cs==='extra'?'extra-color':'';
+    const row=document.createElement('div');row.className='result-row';
+    const dateEl=document.createElement('div');dateEl.className='result-date '+colorCls;
+    dateEl.textContent=`${mo}/${dy} (${DAY_KR[dow]})`;
+    const timeEl=document.createElement('div');timeEl.className='result-time';timeEl.textContent=t;
+    const namesEl=document.createElement('div');namesEl.className='result-names';
+    names.forEach(n=>{const b=document.createElement('div');b.className='name-badge';b.textContent=n;namesEl.appendChild(b);});
+    const countEl=document.createElement('div');countEl.className='result-count';countEl.textContent=names.length+'명';
+    row.appendChild(dateEl);row.appendChild(timeEl);row.appendChild(namesEl);row.appendChild(countEl);
+    list.appendChild(row);
+  });
+  renderPreview();
+}
+function renderPreview(){
+  if(!state.votes.length){document.getElementById('resultsPreview').style.display='none';return;}
+  document.getElementById('resultsPreview').style.display='';
+  const list=document.getElementById('previewList');
+  list.innerHTML='';
+  state.votes.forEach(v=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--border);font-size:13px;';
+    row.innerHTML=`<span style="font-weight:500">${v.name}</span><span style="color:var(--text2)">${Object.keys(v.slots).length}일 선택</span>`;
+    list.appendChild(row);
+  });
+  list.lastChild.style.borderBottom='none';
+}
+function addAnother(){
+  document.getElementById('nameInput').value='';
+  setStep(1); renderPreview();
+}
+function goStep1(){
+  document.getElementById('nameInput').value='';
+  setStep(1); renderPreview();
+}
+function setStep(n){
+  document.getElementById('step1').style.display=n===1?'':'none';
+  document.getElementById('step2').style.display=n===2?'':'none';
+  document.getElementById('step3').style.display=n===3?'':'none';
+  ['si1','si2','si3'].forEach((id,i)=>{
+    document.getElementById(id).classList.toggle('active',i+1===n);
+  });
+}
+renderPreview();
+</script>
+</body>
+</html>
